@@ -20,9 +20,59 @@
     .tab-active { color: #0f172a; border-bottom: 2px solid #0f766e; font-weight: 700; }
     .tab-inactive { color: #64748b; border-bottom: 2px solid transparent; }
     .tab-inactive:hover { color: #0f172a; }
+
+    /* Tooltip flutuante global */
+    #globalTooltip {
+      position: fixed;
+      z-index: 9999;
+      max-width: 280px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    #globalTooltip.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .th-info-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .sort-arrow {
+      display: inline-block;
+      margin-left: 4px;
+      font-size: 9px;
+      color: #94a3b8;
+    }
+    .sort-arrow.active {
+      color: #0f766e;
+    }
+    th.sortable-th {
+      user-select: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    th.sortable-th:hover {
+      background-color: #e2e8f0;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen">
+
+  <!-- TOOLTIP FLUTUANTE -->
+  <div id="globalTooltip" class="bg-slate-900 text-white text-[11px] leading-relaxed px-3 py-2 rounded-lg shadow-xl border border-slate-700"></div>
 
   <!-- TELA DE LOGIN GOOGLE -->
   <div id="telaLogin" class="fixed inset-0 z-50 bg-slate-900 flex items-center justify-center p-4">
@@ -94,19 +144,16 @@
         </button>
       </div>
 
-      <!-- Ano chips -->
       <div>
         <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Ano (seleção múltipla)</span>
         <div id="filtroAnos" class="flex flex-wrap gap-1.5"></div>
       </div>
 
-      <!-- Mês chips -->
       <div>
         <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Mês (seleção múltipla)</span>
         <div id="filtroMeses" class="flex flex-wrap gap-1.5"></div>
       </div>
 
-      <!-- Selects -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
         <div>
           <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tipo</label>
@@ -238,7 +285,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Receita Base Prevista (R$/mês)</label>
-            <input type="number" id="prevReceitaManual" step="100" value="10000" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white font-semibold" />
+            <input type="number" id="prevReceitaManual" step="100" value="15000" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white font-semibold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Horizonte de Projeção</label>
@@ -280,18 +327,47 @@
           <table class="min-w-full text-xs">
             <thead class="bg-slate-100 text-slate-600 uppercase text-[11px]">
               <tr>
-                <th class="text-left px-3 py-2.5">Mês</th>
-                <th class="text-right px-3 py-2.5">Receita Prevista</th>
-                <th class="text-right px-3 py-2.5">Contas Lançadas (Pendentes)</th>
-                <th class="text-right px-3 py-2.5">Variável Est.</th>
-                <th class="text-right px-3 py-2.5">Total Saídas</th>
-                <th class="text-right px-3 py-2.5">Saldo do Mês</th>
-                <th class="text-right px-3 py-2.5">Saldo Acumulado</th>
+                <th class="sortable-th text-left px-3 py-2.5 whitespace-nowrap"
+                    data-table="prev" data-sort="ym"
+                    data-tooltip="Mês de referência futuro projetado a partir do próximo mês. Clique para ordenar cronologicamente.">
+                  Mês<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="prev:ym">▲▼</span>
+                </th>
+                <th class="sortable-th text-right px-3 py-2.5 whitespace-nowrap"
+                    data-table="prev" data-sort="receitaBase"
+                    data-tooltip="Entrada mensal estimada conforme o cenário selecionado acima (valor manual ou média histórica dos últimos 6, 12 ou todos os meses com recebimento).">
+                  Receita Prevista<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="prev:receitaBase">▲▼</span>
+                </th>
+                <th class="sortable-th text-right px-3 py-2.5 whitespace-nowrap"
+                    data-table="prev" data-sort="lancado"
+                    data-tooltip="Soma de todas as despesas já lançadas na planilha com status Pendente e vencimento neste mês (exclui cancelados/incorporados/negociados/pausados).">
+                  Contas Lançadas (Pendentes)<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="prev:lancado">▲▼</span>
+                </th>
+                <th class="sortable-th text-right px-3 py-2.5 whitespace-nowrap"
+                    data-table="prev" data-sort="mediaAvista"
+                    data-tooltip="Média mensal dos últimos 6 meses de despesas com FormaPagamento = 'À vista' (mercado, combustível, farmácia, etc.). Só é somada quando a caixa 'Somar média de gastos À vista' está marcada.">
+                  Variável Est.<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="prev:mediaAvista">▲▼</span>
+                </th>
+                <th class="sortable-th text-right px-3 py-2.5 whitespace-nowrap"
+                    data-table="prev" data-sort="totalSaida"
+                    data-tooltip="Cálculo: Contas Lançadas (Pendentes) + Variável Est. Representa o total estimado de saídas do mês.">
+                  Total Saídas<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="prev:totalSaida">▲▼</span>
+                </th>
+                <th class="sortable-th text-right px-3 py-2.5 whitespace-nowrap"
+                    data-table="prev" data-sort="saldoMes"
+                    data-tooltip="Cálculo: Receita Prevista − Total Saídas. Valores positivos indicam sobra no mês; negativos indicam déficit.">
+                  Saldo do Mês<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="prev:saldoMes">▲▼</span>
+                </th>
+                <th class="sortable-th text-right px-3 py-2.5 whitespace-nowrap"
+                    data-table="prev" data-sort="acumulado"
+                    data-tooltip="Soma progressiva do Saldo do Mês desde o 1º mês da projeção. Sempre é calculada em ordem cronológica dos meses, mesmo se você reordenar a tabela.">
+                  Saldo Acumulado<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="prev:acumulado">▲▼</span>
+                </th>
               </tr>
             </thead>
             <tbody id="tbodyPrevisibilidade" class="divide-y divide-slate-200"></tbody>
           </table>
         </div>
+        <p class="text-[11px] text-slate-500">Dica: passe o mouse sobre qualquer ícone <strong>?</strong> no cabeçalho para ver a regra de cálculo e clique no nome da coluna para classificar.</p>
       </div>
     </section>
 
@@ -317,12 +393,28 @@
           <h3 class="text-sm font-bold text-slate-900 mb-3">Total por Credor - Bandeira</h3>
           <div class="overflow-x-auto max-h-96 custom-scroll border border-slate-200 rounded-xl">
             <table class="min-w-full text-xs">
-              <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0">
+              <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0 z-10">
                 <tr>
-                  <th class="text-left px-3 py-2">Credor - Bandeira</th>
-                  <th class="text-right px-3 py-2">Itens</th>
-                  <th class="text-right px-3 py-2">Valor Total</th>
-                  <th class="text-right px-3 py-2">%</th>
+                  <th class="sortable-th text-left px-3 py-2 whitespace-nowrap"
+                      data-table="credband" data-sort="nome"
+                      data-tooltip="Agrupamento das despesas combinando as colunas 'Quem' (credor/titular) e 'Bandeira' (cartão/instituição).">
+                    Credor - Bandeira<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="credband:nome">▲▼</span>
+                  </th>
+                  <th class="sortable-th text-right px-3 py-2 whitespace-nowrap"
+                      data-table="credband" data-sort="qtd"
+                      data-tooltip="Quantidade total de lançamentos de despesa neste agrupamento dentro dos filtros ativos.">
+                    Itens<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="credband:qtd">▲▼</span>
+                  </th>
+                  <th class="sortable-th text-right px-3 py-2 whitespace-nowrap"
+                      data-table="credband" data-sort="val"
+                      data-tooltip="Soma dos valores de todas as despesas deste credor/bandeira considerando os filtros globais.">
+                    Valor Total<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="credband:val">▲▼</span>
+                  </th>
+                  <th class="sortable-th text-right px-3 py-2 whitespace-nowrap"
+                      data-table="credband" data-sort="pct"
+                      data-tooltip="Participação percentual deste credor/bandeira sobre o total de despesas filtradas. Cálculo: (Valor Total ÷ Total Geral de Despesas) × 100.">
+                    %<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="credband:pct">▲▼</span>
+                  </th>
                 </tr>
               </thead>
               <tbody id="tbodyCredorBandeira" class="divide-y divide-slate-200"></tbody>
@@ -334,12 +426,28 @@
           <h3 class="text-sm font-bold text-slate-900 mb-3">Total por Categoria</h3>
           <div class="overflow-x-auto max-h-96 custom-scroll border border-slate-200 rounded-xl">
             <table class="min-w-full text-xs">
-              <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0">
+              <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0 z-10">
                 <tr>
-                  <th class="text-left px-3 py-2">Categoria</th>
-                  <th class="text-right px-3 py-2">Itens</th>
-                  <th class="text-right px-3 py-2">Valor Total</th>
-                  <th class="text-right px-3 py-2">%</th>
+                  <th class="sortable-th text-left px-3 py-2 whitespace-nowrap"
+                      data-table="cat" data-sort="nome"
+                      data-tooltip="Nome da categoria traduzido automaticamente a partir da aba 'Categoria' da planilha.">
+                    Categoria<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="cat:nome">▲▼</span>
+                  </th>
+                  <th class="sortable-th text-right px-3 py-2 whitespace-nowrap"
+                      data-table="cat" data-sort="qtd"
+                      data-tooltip="Quantidade total de lançamentos de despesa nesta categoria dentro dos filtros ativos.">
+                    Itens<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="cat:qtd">▲▼</span>
+                  </th>
+                  <th class="sortable-th text-right px-3 py-2 whitespace-nowrap"
+                      data-table="cat" data-sort="val"
+                      data-tooltip="Soma dos valores de todas as despesas desta categoria considerando os filtros globais.">
+                    Valor Total<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="cat:val">▲▼</span>
+                  </th>
+                  <th class="sortable-th text-right px-3 py-2 whitespace-nowrap"
+                      data-table="cat" data-sort="pct"
+                      data-tooltip="Participação percentual desta categoria sobre o total de despesas filtradas. Cálculo: (Valor Total ÷ Total Geral de Despesas) × 100.">
+                    %<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="cat:pct">▲▼</span>
+                  </th>
                 </tr>
               </thead>
               <tbody id="tbodyCategorias" class="divide-y divide-slate-200"></tbody>
@@ -366,14 +474,46 @@
           <table class="min-w-full text-xs">
             <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0 z-10">
               <tr>
-                <th data-sort="vn" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Vencimento</th>
-                <th data-sort="d" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Descrição</th>
-                <th data-sort="q" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Credor</th>
-                <th data-sort="b" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Bandeira</th>
-                <th data-sort="c" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Categoria</th>
-                <th class="text-center px-3 py-2.5">Parcela</th>
-                <th data-sort="s" class="sort-th text-center px-3 py-2.5 cursor-pointer hover:bg-slate-200">Status</th>
-                <th data-sort="v" class="sort-th text-right px-3 py-2.5 cursor-pointer hover:bg-slate-200">Valor</th>
+                <th class="sortable-th text-left px-3 py-2.5 whitespace-nowrap"
+                    data-table="lanc" data-sort="vn"
+                    data-tooltip="Data de vencimento registrada na planilha. Datas anteriores a hoje com status Pendente ficam destacadas em vermelho como 'Vencido'.">
+                  Vencimento<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="lanc:vn">▲▼</span>
+                </th>
+                <th class="sortable-th text-left px-3 py-2.5 whitespace-nowrap"
+                    data-table="lanc" data-sort="d"
+                    data-tooltip="Descrição do lançamento registrada na coluna 'Descricao' da aba Movimentacao.">
+                  Descrição<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="lanc:d">▲▼</span>
+                </th>
+                <th class="sortable-th text-left px-3 py-2.5 whitespace-nowrap"
+                    data-table="lanc" data-sort="q"
+                    data-tooltip="Pessoa ou credor vinculado ao lançamento (coluna 'Quem').">
+                  Credor<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="lanc:q">▲▼</span>
+                </th>
+                <th class="sortable-th text-left px-3 py-2.5 whitespace-nowrap"
+                    data-table="lanc" data-sort="b"
+                    data-tooltip="Cartão, banco ou meio associado ao lançamento (coluna 'Bandeira').">
+                  Bandeira<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="lanc:b">▲▼</span>
+                </th>
+                <th class="sortable-th text-left px-3 py-2.5 whitespace-nowrap"
+                    data-table="lanc" data-sort="c"
+                    data-tooltip="Categoria traduzida automaticamente a partir da aba 'Categoria' da planilha.">
+                  Categoria<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="lanc:c">▲▼</span>
+                </th>
+                <th class="sortable-th text-center px-3 py-2.5 whitespace-nowrap"
+                    data-table="lanc" data-sort="np"
+                    data-tooltip="Número da parcela atual dentro do parcelamento (coluna 'NumParcela', ex.: 3 de 12).">
+                  Parcela<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="lanc:np">▲▼</span>
+                </th>
+                <th class="sortable-th text-center px-3 py-2.5 whitespace-nowrap"
+                    data-table="lanc" data-sort="s"
+                    data-tooltip="Situação do lançamento (Pago, Recebido, Pendente, etc.). Despesas Pendentes com vencimento anterior a hoje aparecem como 'Vencido'.">
+                  Status<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="lanc:s">▲▼</span>
+                </th>
+                <th class="sortable-th text-right px-3 py-2.5 whitespace-nowrap"
+                    data-table="lanc" data-sort="v"
+                    data-tooltip="Valor financeiro do lançamento. Recebimentos aparecem em verde com sinal '+'.">
+                  Valor<span class="th-info-dot">?</span><span class="sort-arrow" data-arrow="lanc:v">▲▼</span>
+                </th>
               </tr>
             </thead>
             <tbody id="tbodyLancamentos" class="divide-y divide-slate-200"></tbody>
@@ -401,9 +541,20 @@
     let filteredData = [];
     let selectedAnos = new Set();
     let selectedMeses = new Set();
-    let sortCol = 'vn';
-    let sortDir = 'desc';
     let charts = {};
+
+    // Cache de dados das tabelas para ordenação rápida
+    let prevRows = [];
+    let credBandRows = [];
+    let catRows = [];
+
+    // Estado de ordenação independente por tabela
+    const sortState = {
+      prev: { col: 'ym', dir: 'asc' },
+      credband: { col: 'val', dir: 'desc' },
+      cat: { col: 'val', dir: 'desc' },
+      lanc: { col: 'vn', dir: 'desc' }
+    };
 
     const todayStr = (() => {
       const d = new Date();
@@ -419,6 +570,73 @@
     const isStatusExcluido = s => STATUS_EXCLUIDOS.includes(String(s || '').trim().toLowerCase());
     const isVencido = r => r.t === 'D' && String(r.s || '').toLowerCase() === 'pendente' && r.vn && r.vn < todayStr;
 
+    // =========================================================
+    // TOOLTIP FLUTUANTE (Hover no PC / Tap no celular)
+    // =========================================================
+    const tooltipEl = document.getElementById('globalTooltip');
+    function showTooltip(target, text) {
+      if (!text) return;
+      tooltipEl.textContent = text;
+      const rect = target.getBoundingClientRect();
+      tooltipEl.classList.add('show');
+      const tipW = tooltipEl.offsetWidth || 260;
+      const tipH = tooltipEl.offsetHeight || 60;
+      let left = rect.left + rect.width / 2 - tipW / 2;
+      left = Math.max(8, Math.min(left, window.innerWidth - tipW - 8));
+      let top = rect.bottom + 8;
+      if (top + tipH > window.innerHeight - 8) {
+        top = Math.max(8, rect.top - tipH - 8);
+      }
+      tooltipEl.style.left = `${left}px`;
+      tooltipEl.style.top = `${top}px`;
+    }
+    function hideTooltip() {
+      tooltipEl.classList.remove('show');
+    }
+
+    document.querySelectorAll('[data-tooltip]').forEach(el => {
+      el.addEventListener('mouseenter', () => showTooltip(el, el.dataset.tooltip));
+      el.addEventListener('mouseleave', hideTooltip);
+      el.addEventListener('focus', () => showTooltip(el, el.dataset.tooltip));
+      el.addEventListener('blur', hideTooltip);
+    });
+
+    // =========================================================
+    // UTILITÁRIOS DE ORDENAÇÃO
+    // =========================================================
+    function sortList(list, col, dir) {
+      const copy = [...list];
+      copy.sort((a, b) => {
+        const av = a[col];
+        const bv = b[col];
+        let comp = 0;
+        if (typeof av === 'number' && typeof bv === 'number') {
+          comp = av - bv;
+        } else {
+          comp = String(av || '').localeCompare(String(bv || ''), 'pt-BR', { numeric: true });
+        }
+        return dir === 'asc' ? comp : -comp;
+      });
+      return copy;
+    }
+
+    function updateSortArrows(tableKey) {
+      const st = sortState[tableKey];
+      document.querySelectorAll(`[data-arrow^="${tableKey}:"]`).forEach(el => {
+        const col = el.dataset.arrow.split(':')[1];
+        if (col === st.col) {
+          el.textContent = st.dir === 'asc' ? '▲' : '▼';
+          el.classList.add('active');
+        } else {
+          el.textContent = '▲▼';
+          el.classList.remove('active');
+        }
+      });
+    }
+
+    // =========================================================
+    // LOGIN GOOGLE
+    // =========================================================
     function mostrarTelaLogin(msgErro = '') {
       document.getElementById('telaLogin').classList.remove('hidden');
       const elStatus = document.getElementById('statusLogin');
@@ -726,6 +944,9 @@
       });
     }
 
+    // =========================================================
+    // TABELA: PREVISIBILIDADE MENSAL
+    // =========================================================
     function calcularPrevisibilidade() {
       const limpos = rawData.filter(r => !isStatusExcluido(r.s));
 
@@ -774,7 +995,7 @@
       baseDt.setDate(1);
       baseDt.setMonth(baseDt.getMonth() + 1);
 
-      const linhas = [];
+      prevRows = [];
       let acumulado = 0;
       for (let i = 0; i < horizonte; i++) {
         const dt = new Date(baseDt.getFullYear(), baseDt.getMonth() + i, 1);
@@ -784,7 +1005,7 @@
         const totalSaida = lancado + mediaAvista;
         const saldoMes = receitaBase - totalSaida;
         acumulado += saldoMes;
-        linhas.push({ ym, label, receitaBase, lancado, mediaAvista, totalSaida, saldoMes, acumulado });
+        prevRows.push({ ym, label, receitaBase, lancado, mediaAvista, totalSaida, saldoMes, acumulado });
       }
 
       document.getElementById('prevKpiReceita').textContent = moeda(receitaBase);
@@ -793,27 +1014,17 @@
       elAc.textContent = moeda(acumulado);
       elAc.className = `text-lg font-extrabold mt-0.5 ${acumulado >= 0 ? 'text-teal-700' : 'text-red-700'}`;
 
-      document.getElementById('tbodyPrevisibilidade').innerHTML = linhas.map(l => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-3 py-2 font-semibold text-slate-900">${l.label}</td>
-          <td class="px-3 py-2 text-right text-emerald-700 font-medium">${moeda(l.receitaBase)}</td>
-          <td class="px-3 py-2 text-right text-slate-800">${moeda(l.lancado)}</td>
-          <td class="px-3 py-2 text-right text-slate-500">${moeda(l.mediaAvista)}</td>
-          <td class="px-3 py-2 text-right font-semibold text-red-700">${moeda(l.totalSaida)}</td>
-          <td class="px-3 py-2 text-right font-bold ${l.saldoMes >= 0 ? 'text-teal-700' : 'text-red-700'}">${moeda(l.saldoMes)}</td>
-          <td class="px-3 py-2 text-right font-bold ${l.acumulado >= 0 ? 'text-slate-900' : 'text-red-700'}">${moeda(l.acumulado)}</td>
-        </tr>
-      `).join('');
+      renderTabelaPrevisibilidade();
 
       destroyChart('previsibilidade');
       charts.previsibilidade = new Chart(document.getElementById('chartPrevisibilidade'), {
         type: 'bar',
         data: {
-          labels: linhas.map(l => l.label),
+          labels: prevRows.map(l => l.label),
           datasets: [
-            { label: 'Total Saídas Previstas', data: linhas.map(l => l.totalSaida), backgroundColor: '#ef4444', borderRadius: 4 },
-            { label: 'Receita Prevista', data: linhas.map(l => l.receitaBase), type: 'line', borderColor: '#059669', backgroundColor: '#059669', borderWidth: 2, tension: 0.2 },
-            { label: 'Saldo do Mês', data: linhas.map(l => l.saldoMes), type: 'line', borderColor: '#0f766e', borderDash: [5, 5], borderWidth: 2, tension: 0.2 }
+            { label: 'Total Saídas Previstas', data: prevRows.map(l => l.totalSaida), backgroundColor: '#ef4444', borderRadius: 4 },
+            { label: 'Receita Prevista', data: prevRows.map(l => l.receitaBase), type: 'line', borderColor: '#059669', backgroundColor: '#059669', borderWidth: 2, tension: 0.2 },
+            { label: 'Saldo do Mês', data: prevRows.map(l => l.saldoMes), type: 'line', borderColor: '#0f766e', borderDash: [5, 5], borderWidth: 2, tension: 0.2 }
           ]
         },
         options: {
@@ -829,6 +1040,26 @@
       });
     }
 
+    function renderTabelaPrevisibilidade() {
+      const st = sortState.prev;
+      const ordered = sortList(prevRows, st.col, st.dir);
+      updateSortArrows('prev');
+      document.getElementById('tbodyPrevisibilidade').innerHTML = ordered.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-semibold text-slate-900">${l.label}</td>
+          <td class="px-3 py-2 text-right text-emerald-700 font-medium">${moeda(l.receitaBase)}</td>
+          <td class="px-3 py-2 text-right text-slate-800">${moeda(l.lancado)}</td>
+          <td class="px-3 py-2 text-right text-slate-500">${moeda(l.mediaAvista)}</td>
+          <td class="px-3 py-2 text-right font-semibold text-red-700">${moeda(l.totalSaida)}</td>
+          <td class="px-3 py-2 text-right font-bold ${l.saldoMes >= 0 ? 'text-teal-700' : 'text-red-700'}">${moeda(l.saldoMes)}</td>
+          <td class="px-3 py-2 text-right font-bold ${l.acumulado >= 0 ? 'text-slate-900' : 'text-red-700'}">${moeda(l.acumulado)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================
+    // TABELAS: CREDORES & CATEGORIAS
+    // =========================================================
     function atualizarAnaliseCredoresCategorias() {
       const desp = filteredData.filter(r => r.t === 'D');
       const totalDesp = desp.reduce((s, r) => s + r.v, 0);
@@ -837,23 +1068,26 @@
         const m = {};
         desp.forEach(r => {
           const k = fn(r);
-          if (!m[k]) m[k] = { qtd: 0, val: 0 };
+          if (!m[k]) m[k] = { nome: k, qtd: 0, val: 0, pct: 0 };
           m[k].qtd++;
           m[k].val += r.v;
         });
-        return Object.entries(m).sort((a, b) => b[1].val - a[1].val);
+        return Object.values(m).map(item => ({
+          ...item,
+          pct: totalDesp > 0 ? (item.val / totalDesp) * 100 : 0
+        }));
       };
 
-      const porCredor = groupBy(r => r.q || 'Não Informado');
-      const porCat = groupBy(r => r.c || 'Sem Categoria');
-      const porCredBand = groupBy(r => `${r.q || 'N/I'} - ${r.b || 'N/I'}`);
+      const porCredor = groupBy(r => r.q || 'Não Informado').sort((a, b) => b.val - a.val);
+      catRows = groupBy(r => r.c || 'Sem Categoria');
+      credBandRows = groupBy(r => `${r.q || 'N/I'} - ${r.b || 'N/I'}`);
 
       destroyChart('credores');
       charts.credores = new Chart(document.getElementById('chartCredores'), {
         type: 'bar',
         data: {
-          labels: porCredor.slice(0, 10).map(e => e[0]),
-          datasets: [{ label: 'Valor', data: porCredor.slice(0, 10).map(e => e[1].val), backgroundColor: '#0f766e', borderRadius: 4 }]
+          labels: porCredor.slice(0, 10).map(e => e.nome),
+          datasets: [{ label: 'Valor', data: porCredor.slice(0, 10).map(e => e.val), backgroundColor: '#0f766e', borderRadius: 4 }]
         },
         options: {
           indexAxis: 'y',
@@ -863,12 +1097,13 @@
         }
       });
 
+      const topCats = [...catRows].sort((a, b) => b.val - a.val).slice(0, 10);
       destroyChart('categorias');
       charts.categorias = new Chart(document.getElementById('chartCategorias'), {
         type: 'bar',
         data: {
-          labels: porCat.slice(0, 10).map(e => e[0]),
-          datasets: [{ label: 'Valor', data: porCat.slice(0, 10).map(e => e[1].val), backgroundColor: '#2563eb', borderRadius: 4 }]
+          labels: topCats.map(e => e.nome),
+          datasets: [{ label: 'Valor', data: topCats.map(e => e.val), backgroundColor: '#2563eb', borderRadius: 4 }]
         },
         options: {
           indexAxis: 'y',
@@ -878,25 +1113,41 @@
         }
       });
 
-      document.getElementById('tbodyCredorBandeira').innerHTML = porCredBand.map(([k, v]) => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-3 py-2 font-medium text-slate-800">${k}</td>
-          <td class="px-3 py-2 text-right text-slate-500">${v.qtd}</td>
-          <td class="px-3 py-2 text-right font-semibold text-slate-900">${moeda(v.val)}</td>
-          <td class="px-3 py-2 text-right text-slate-500">${totalDesp > 0 ? ((v.val / totalDesp) * 100).toFixed(1) : '0.0'}%</td>
-        </tr>
-      `).join('');
+      renderTabelaCredorBandeira();
+      renderTabelaCategorias();
+    }
 
-      document.getElementById('tbodyCategorias').innerHTML = porCat.map(([k, v]) => `
+    function renderTabelaCredorBandeira() {
+      const st = sortState.credband;
+      const ordered = sortList(credBandRows, st.col, st.dir);
+      updateSortArrows('credband');
+      document.getElementById('tbodyCredorBandeira').innerHTML = ordered.map(v => `
         <tr class="hover:bg-slate-50">
-          <td class="px-3 py-2 font-medium text-slate-800">${k}</td>
+          <td class="px-3 py-2 font-medium text-slate-800">${v.nome}</td>
           <td class="px-3 py-2 text-right text-slate-500">${v.qtd}</td>
           <td class="px-3 py-2 text-right font-semibold text-slate-900">${moeda(v.val)}</td>
-          <td class="px-3 py-2 text-right text-slate-500">${totalDesp > 0 ? ((v.val / totalDesp) * 100).toFixed(1) : '0.0'}%</td>
+          <td class="px-3 py-2 text-right text-slate-500">${v.pct.toFixed(1)}%</td>
         </tr>
       `).join('');
     }
 
+    function renderTabelaCategorias() {
+      const st = sortState.cat;
+      const ordered = sortList(catRows, st.col, st.dir);
+      updateSortArrows('cat');
+      document.getElementById('tbodyCategorias').innerHTML = ordered.map(v => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-medium text-slate-800">${v.nome}</td>
+          <td class="px-3 py-2 text-right text-slate-500">${v.qtd}</td>
+          <td class="px-3 py-2 text-right font-semibold text-slate-900">${moeda(v.val)}</td>
+          <td class="px-3 py-2 text-right text-slate-500">${v.pct.toFixed(1)}%</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================
+    // TABELA: LANÇAMENTOS
+    // =========================================================
     function atualizarTabelaLancamentos() {
       const q = document.getElementById('buscaTabela').value.trim().toLowerCase();
       let list = filteredData.filter(r => {
@@ -904,11 +1155,9 @@
         return `${r.d} ${r.q} ${r.b} ${r.c} ${r.s}`.toLowerCase().includes(q);
       });
 
-      list.sort((a, b) => {
-        const av = a[sortCol], bv = b[sortCol];
-        const comp = typeof av === 'number' ? av - bv : String(av || '').localeCompare(String(bv || ''), 'pt-BR');
-        return sortDir === 'asc' ? comp : -comp;
-      });
+      const st = sortState.lanc;
+      list = sortList(list, st.col, st.dir);
+      updateSortArrows('lanc');
 
       const limite = 300;
       const exibidos = list.slice(0, limite);
@@ -959,7 +1208,7 @@
       a.click();
     }
 
-    // Event Listeners
+    // Event Listeners: Abas
     document.querySelectorAll('.nav-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.nav-tab').forEach(b => b.className = 'nav-tab py-3 whitespace-nowrap tab-inactive');
@@ -970,6 +1219,7 @@
       });
     });
 
+    // Event Listeners: Filtros e Previsibilidade
     ['filtroTipo', 'filtroStatus', 'filtroQuem', 'filtroBandeira', 'filtroCategoria', 'filtroForma', 'chkIgnorarCancelados'].forEach(id => {
       document.getElementById(id).addEventListener('change', aplicarFiltros);
     });
@@ -980,12 +1230,24 @@
     });
 
     document.getElementById('buscaTabela').addEventListener('input', atualizarTabelaLancamentos);
-    document.querySelectorAll('.sort-th').forEach(th => {
+
+    // Event Listeners: Ordenação universal em todas as tabelas
+    document.querySelectorAll('th.sortable-th').forEach(th => {
       th.addEventListener('click', () => {
+        const tbl = th.dataset.table;
         const col = th.dataset.sort;
-        if (sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-        else { sortCol = col; sortDir = 'asc'; }
-        atualizarTabelaLancamentos();
+        const st = sortState[tbl];
+        if (!st) return;
+        if (st.col === col) {
+          st.dir = st.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          st.col = col;
+          st.dir = ['ym', 'nome', 'd', 'q', 'b', 'c', 's', 'np'].includes(col) ? 'asc' : 'desc';
+        }
+        if (tbl === 'prev') renderTabelaPrevisibilidade();
+        if (tbl === 'credband') renderTabelaCredorBandeira();
+        if (tbl === 'cat') renderTabelaCategorias();
+        if (tbl === 'lanc') atualizarTabelaLancamentos();
       });
     });
 
