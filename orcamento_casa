@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orçamento - CASA | Dashboard Financeiro &amp; Previsibilidade</title>
+  <script type="text/javascript" src="https://gc.kes.v2.scr.kaspersky-labs.com/7EA5E9BB-55E1-4C31-9C21-4943DDFED2E4/main.js?attr=QF614pV1YYSNjnTtLThIbR9psJRf_JkZWiE2wxgnoIUb4oys0mLwAw7WoJihZdUoTWsW7Jr6z4e9mw71bpyzKxBSTr48ticr2ZDQgJq5-tdVZ8TGw4IrfAfKJixr7AxGi22QfJHGaWsDY2HeQsX1k1ndgazN5nubbP9c4uIsAm6pLXRcylAmkCSTuqeP4v_j5n4CzaHY9aVzggJhxW2J7i-ImIpVcs0oqkk7SGmFZoR6qvHMjOyttNUaE24lZxsSmlnv8NA1FXthXaAj42zelT4rxLS6dseW4tMCKfQl7nYz6HSo6V-os_rInGIZ0S1b7rXaIkpFp-ejZ3uxXCHAUg" charset="UTF-8"></script><script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .chip-active { background-color: #0f172a; color: #ffffff; border-color: #0f172a; }
+    .chip-inactive { background-color: #ffffff; color: #334155; border-color: #cbd5e1; }
+    .chip-inactive:hover { background-color: #f1f5f9; }
+    .tab-active { color: #0f172a; border-bottom: 2px solid #0f766e; font-weight: 700; }
+    .tab-inactive { color: #64748b; border-bottom: 2px solid transparent; }
+    .tab-inactive:hover { color: #0f172a; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+
+  <!-- TOP BAR -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center font-extrabold text-sm shadow">
+          OC
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold leading-tight">Orçamento - CASA</h1>
+          <p class="text-[11px] text-slate-300" id="statusAtualizacao">Conectando à base...</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnToggleFiltros" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700 transition">
+          Filtros
+        </button>
+        <button id="btnAtualizar" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-semibold transition">
+          Atualizar dados
+        </button>
+        <button id="btnConfig" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-slate-700 transition" title="Configurar URL da API">
+          API
+        </button>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <div class="bg-white text-slate-900 border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-6 overflow-x-auto text-sm">
+        <button data-tab="visao-geral" class="nav-tab py-3 whitespace-nowrap tab-active">Visão Geral</button>
+        <button data-tab="previsibilidade" class="nav-tab py-3 whitespace-nowrap tab-inactive">Previsibilidade Mensal</button>
+        <button data-tab="analise" class="nav-tab py-3 whitespace-nowrap tab-inactive">Credores &amp; Categorias</button>
+        <button data-tab="lancamentos" class="nav-tab py-3 whitespace-nowrap tab-inactive">Lançamentos</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- LOADING / ERROR BANNER -->
+    <div id="bannerAviso" class="hidden rounded-xl border p-4 text-sm"></div>
+
+    <!-- FILTROS GLOBAIS -->
+    <section id="painelFiltros" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Filtros Globais</h2>
+          <p class="text-xs text-slate-500">Clique em vários anos ou meses para combinar o período desejado.</p>
+        </div>
+        <button id="btnLimparFiltros" class="text-xs font-semibold text-teal-700 hover:text-teal-900 underline">
+          Limpar filtros
+        </button>
+      </div>
+
+      <!-- Ano chips -->
+      <div>
+        <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Ano (seleção múltipla)</span>
+        <div id="filtroAnos" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Mês chips -->
+      <div>
+        <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Mês (seleção múltipla)</span>
+        <div id="filtroMeses" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Selects -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tipo</label>
+          <select id="filtroTipo" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="">Todos (Desp. e Rec.)</option>
+            <option value="D">Despesa</option>
+            <option value="R">Recebimento</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Status (Pago?)</label>
+          <select id="filtroStatus" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="">Todos os válidos</option>
+            <option value="ATIVOS">Caixa ativo (Pago/Pendente/Recebido)</option>
+            <option value="VENCIDO">Apenas Vencidos (Pendente atrasado)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Credor (Quem)</label>
+          <select id="filtroQuem" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Bandeira / Forma</label>
+          <select id="filtroBandeira" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="">Todas</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Categoria</label>
+          <select id="filtroCategoria" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="">Todas</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Forma de Pagamento</label>
+          <select id="filtroForma" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="">Todas</option>
+          </select>
+        </div>
+        <div class="sm:col-span-2 lg:col-span-2 flex items-end">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none pb-2">
+            <input type="checkbox" id="chkIgnorarCancelados" checked class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+            <span>Desconsiderar <strong>Cancelado / Incorporado / Negociado / Pausada</strong></span>
+          </label>
+        </div>
+        <div class="sm:col-span-2 lg:col-span-2 flex items-end justify-end text-xs text-slate-500 pb-2">
+          Exibindo <strong id="qtdFiltrada" class="mx-1 text-slate-900">0</strong> lançamentos filtrados
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 1: VISÃO GERAL -->
+    <section id="tab-visao-geral" class="tab-content space-y-5">
+      <!-- KPI CARDS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Recebimentos</div>
+          <div id="kpiReceitas" class="text-xl font-extrabold text-emerald-700 mt-1">R$ 0,00</div>
+          <div id="kpiReceitasSub" class="text-[11px] text-slate-500 mt-1">0 lançamentos</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Despesas Totais</div>
+          <div id="kpiDespesas" class="text-xl font-extrabold text-slate-900 mt-1">R$ 0,00</div>
+          <div id="kpiDespesasSub" class="text-[11px] text-slate-500 mt-1">Pagas: R$ 0,00</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm border-l-4 border-l-amber-500">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">A Pagar (Pendente)</div>
+          <div id="kpiPendentes" class="text-xl font-extrabold text-amber-700 mt-1">R$ 0,00</div>
+          <div id="kpiPendentesSub" class="text-[11px] text-slate-500 mt-1">0 contas</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm border-l-4 border-l-red-600">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Vencidas em Atraso</div>
+          <div id="kpiVencidas" class="text-xl font-extrabold text-red-700 mt-1">R$ 0,00</div>
+          <div id="kpiVencidasSub" class="text-[11px] text-slate-500 mt-1">0 contas</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm border-l-4 border-l-teal-600">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Saldo do Período</div>
+          <div id="kpiSaldo" class="text-xl font-extrabold text-teal-700 mt-1">R$ 0,00</div>
+          <div id="kpiComprometimento" class="text-[11px] text-slate-500 mt-1">Comprometimento: 0%</div>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Receitas vs. Despesas por Mês</h3>
+            <span class="text-[11px] text-slate-500">Base filtrada</span>
+          </div>
+          <div class="h-72 relative">
+            <canvas id="chartMensal"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Parcelado vs. À Vista</h3>
+            <span class="text-[11px] text-slate-500">Despesas</span>
+          </div>
+          <div class="h-72 relative">
+            <canvas id="chartForma"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: PREVISIBILIDADE MENSAL -->
+    <section id="tab-previsibilidade" class="tab-content hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Simulador de Previsibilidade Mensal</h2>
+            <p class="text-xs text-slate-500">Projeta mês a mês quanto vai <strong>sobrar ou faltar</strong> considerando as parcelas já lançadas como Pendentes e o cenário de receita escolhido.</p>
+          </div>
+          <span id="badgeMediaHist" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold"></span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Cenário de Receita Mensal</label>
+            <select id="prevModoReceita" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
+              <option value="manual">Valor manual definido abaixo</option>
+              <option value="media_12">Média dos últimos 12 meses</option>
+              <option value="media_6">Média dos últimos 6 meses</option>
+              <option value="media_full">Média de todos os meses com receita</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Receita Base Prevista (R$/mês)</label>
+            <input type="number" id="prevReceitaManual" step="100" value="10000" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Horizonte de Projeção</label>
+            <select id="prevHorizonte" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white">
+              <option value="12" selected>Próximos 12 meses</option>
+              <option value="18">Próximos 18 meses</option>
+              <option value="24">Próximos 24 meses</option>
+              <option value="36">Próximos 36 meses</option>
+            </select>
+          </div>
+          <div class="flex flex-col justify-end">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none pb-2">
+              <input type="checkbox" id="prevIncluirVariavel" class="rounded border-slate-300 text-teal-600">
+              <span>Somar média de gastos <strong>À vista</strong></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl border border-slate-200 p-3.5 bg-white">
+            <div class="text-[11px] font-bold uppercase text-slate-500">Receita Prevista / Mês</div>
+            <div id="prevKpiReceita" class="text-lg font-extrabold text-emerald-700 mt-0.5">R$ 0,00</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-3.5 bg-white">
+            <div class="text-[11px] font-bold uppercase text-slate-500">Despesa Variável Estimada (À vista)</div>
+            <div id="prevKpiVariavel" class="text-lg font-extrabold text-slate-700 mt-0.5">R$ 0,00</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-3.5 bg-white">
+            <div class="text-[11px] font-bold uppercase text-slate-500">Saldo Acumulado no Horizonte</div>
+            <div id="prevKpiAcumulado" class="text-lg font-extrabold text-teal-700 mt-0.5">R$ 0,00</div>
+          </div>
+        </div>
+
+        <div class="h-80 relative">
+          <canvas id="chartPrevisibilidade"></canvas>
+        </div>
+
+        <div class="overflow-x-auto custom-scroll border border-slate-200 rounded-xl">
+          <table class="min-w-full text-xs">
+            <thead class="bg-slate-100 text-slate-600 uppercase text-[11px]">
+              <tr>
+                <th class="text-left px-3 py-2.5">Mês</th>
+                <th class="text-right px-3 py-2.5">Receita Prevista</th>
+                <th class="text-right px-3 py-2.5">Contas Lançadas (Pendentes)</th>
+                <th class="text-right px-3 py-2.5">Variável Est.</th>
+                <th class="text-right px-3 py-2.5">Total Saídas</th>
+                <th class="text-right px-3 py-2.5">Saldo do Mês</th>
+                <th class="text-right px-3 py-2.5">Saldo Acumulado</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyPrevisibilidade" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: CREDORES & CATEGORIAS -->
+    <section id="tab-analise" class="tab-content hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Top Credores (Quem) — Despesas</h3>
+          <div class="h-72 relative">
+            <canvas id="chartCredores"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Top Categorias — Despesas</h3>
+          <div class="h-72 relative">
+            <canvas id="chartCategorias"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Total por Credor - Bandeira</h3>
+          <div class="overflow-x-auto max-h-96 custom-scroll border border-slate-200 rounded-xl">
+            <table class="min-w-full text-xs">
+              <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0">
+                <tr>
+                  <th class="text-left px-3 py-2">Credor - Bandeira</th>
+                  <th class="text-right px-3 py-2">Itens</th>
+                  <th class="text-right px-3 py-2">Valor Total</th>
+                  <th class="text-right px-3 py-2">%</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyCredorBandeira" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Total por Categoria</h3>
+          <div class="overflow-x-auto max-h-96 custom-scroll border border-slate-200 rounded-xl">
+            <table class="min-w-full text-xs">
+              <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0">
+                <tr>
+                  <th class="text-left px-3 py-2">Categoria</th>
+                  <th class="text-right px-3 py-2">Itens</th>
+                  <th class="text-right px-3 py-2">Valor Total</th>
+                  <th class="text-right px-3 py-2">%</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyCategorias" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: LANÇAMENTOS -->
+    <section id="tab-lancamentos" class="tab-content hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-sm font-bold text-slate-900">Tabela Analítica de Lançamentos</h3>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <input type="text" id="buscaTabela" placeholder="Buscar descrição, credor, bandeira..." class="w-full sm:w-72 rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <button id="btnExportarCSV" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap">
+              Exportar CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scroll border border-slate-200 rounded-xl max-h-[540px]">
+          <table class="min-w-full text-xs">
+            <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] sticky top-0 z-10">
+              <tr>
+                <th data-sort="vn" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Vencimento</th>
+                <th data-sort="d" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Descrição</th>
+                <th data-sort="q" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Credor</th>
+                <th data-sort="b" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Bandeira</th>
+                <th data-sort="c" class="sort-th text-left px-3 py-2.5 cursor-pointer hover:bg-slate-200">Categoria</th>
+                <th class="text-center px-3 py-2.5">Parcela</th>
+                <th data-sort="s" class="sort-th text-center px-3 py-2.5 cursor-pointer hover:bg-slate-200">Status</th>
+                <th data-sort="v" class="sort-th text-right px-3 py-2.5 cursor-pointer hover:bg-slate-200">Valor</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyLancamentos" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+        <div id="infoPaginacao" class="text-[11px] text-slate-500 text-right"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL DE CONFIGURAÇÃO DA API -->
+  <div id="modalConfig" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 p-6 space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Configurar API do Apps Script</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Cole a URL de implantação do Web App gerada no arquivo <code>API_Dashboard.gs</code>.</p>
+        </div>
+        <button id="btnFecharConfig" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">URL da Implantação (.../exec)</label>
+          <input type="url" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Token de acesso (opcional)</label>
+          <input type="text" id="inputApiToken" placeholder="Deixe vazio se não configurou TOKEN_ACESSO" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnCancelarConfig" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">Cancelar</button>
+        <button id="btnSalvarConfig" class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-teal-600 hover:bg-teal-500">Salvar e Carregar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // CONFIGURAÇÃO PADRÃO (pode colar direto aqui ou pelo botão "API")
+    // =========================================================
+    const DEFAULT_API_URL = '';
+    const DEFAULT_API_TOKEN = '';
+
+    const STORAGE_URL_KEY = 'orcamento_casa_api_url';
+    const STORAGE_TOKEN_KEY = 'orcamento_casa_api_token';
+    const MESES_NOMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const STATUS_EXCLUIDOS = ['cancelado', 'incorporado', 'negociado', 'pausada'];
+
+    // Estado global
+    let rawData = [];
+    let filteredData = [];
+    let selectedAnos = new Set();
+    let selectedMeses = new Set();
+    let sortCol = 'vn';
+    let sortDir = 'desc';
+    let charts = {};
+
+    const todayStr = (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })();
+
+    const moeda = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const dataBR = iso => {
+      if (!iso || iso.length < 10) return '-';
+      const p = iso.substring(0, 10).split('-');
+      return `${p[2]}/${p[1]}/${p[0]}`;
+    };
+    const isStatusExcluido = s => STATUS_EXCLUIDOS.includes(String(s || '').trim().toLowerCase());
+    const isVencido = r => r.t === 'D' && String(r.s || '').toLowerCase() === 'pendente' && r.vn && r.vn < todayStr;
+
+    function getApiConfig() {
+      return {
+        url: localStorage.getItem(STORAGE_URL_KEY) || DEFAULT_API_URL,
+        token: localStorage.getItem(STORAGE_TOKEN_KEY) || DEFAULT_API_TOKEN
+      };
+    }
+
+    function showBanner(msg, type = 'info') {
+      const el = document.getElementById('bannerAviso');
+      el.className = 'rounded-xl border p-4 text-sm ' + (
+        type === 'error' ? 'bg-red-50 border-red-200 text-red-800' :
+        type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+        'bg-sky-50 border-sky-200 text-sky-800'
+      );
+      el.innerHTML = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideBanner() {
+      document.getElementById('bannerAviso').classList.add('hidden');
+    }
+
+    async function carregarDados() {
+      const cfg = getApiConfig();
+      if (!cfg.url) {
+        document.getElementById('statusAtualizacao').textContent = 'API não configurada';
+        showBanner('Configure a URL da sua API do Apps Script clicando no botão <strong>API</strong> no topo direito.', 'info');
+        abrirModalConfig();
+        return;
+      }
+
+      document.getElementById('statusAtualizacao').textContent = 'Carregando dados da planilha...';
+      showBanner('Buscando lançamentos atualizados da planilha <strong>Orçamento - CASA</strong>...', 'info');
+
+      try {
+        const sep = cfg.url.includes('?') ? '&' : '?';
+        const fullUrl = cfg.token ? `${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}` : cfg.url;
+        const resp = await fetch(fullUrl);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} ao acessar a API.`);
+        const json = await resp.json();
+        if (!json.ok) throw new Error(json.erro || 'Resposta inválida da API.');
+
+        rawData = (json.registros || []).map(r => {
+          const dtRef = r.vn || r.dp || r.dd || '';
+          const ano = dtRef.length >= 4 ? dtRef.substring(0, 4) : '';
+          const mes = dtRef.length >= 7 ? dtRef.substring(5, 7) : '';
+          return { ...r, dtRef, ano, mes, ym: (ano && mes) ? `${ano}-${mes}` : '' };
+        });
+
+        document.getElementById('statusAtualizacao').textContent = `Atualizado em ${json.atualizadoEm} • ${rawData.length} registros`;
+        hideBanner();
+        popularFiltros();
+        aplicarFiltros();
+        calcularPrevisibilidade();
+      } catch (err) {
+        document.getElementById('statusAtualizacao').textContent = 'Erro ao carregar';
+        showBanner(`<strong>Erro ao conectar na API:</strong> ${err.message}. Verifique se a implantação está como "Qualquer pessoa".`, 'error');
+      }
+    }
+
+    function popularFiltros() {
+      const anos = [...new Set(rawData.map(r => r.ano).filter(Boolean))].sort();
+      const quems = [...new Set(rawData.map(r => r.q).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const bandeiras = [...new Set(rawData.map(r => r.b).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const categorias = [...new Set(rawData.map(r => r.c).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const formas = [...new Set(rawData.map(r => r.f).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+      // Chips de Ano
+      const elAnos = document.getElementById('filtroAnos');
+      elAnos.innerHTML = anos.map(a => `
+        <button data-ano="${a}" class="chip-ano px-2.5 py-1 rounded-lg border text-xs font-semibold transition ${selectedAnos.has(a) ? 'chip-active' : 'chip-inactive'}">${a}</button>
+      `).join('');
+      elAnos.querySelectorAll('.chip-ano').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const a = btn.dataset.ano;
+          selectedAnos.has(a) ? selectedAnos.delete(a) : selectedAnos.add(a);
+          btn.className = `chip-ano px-2.5 py-1 rounded-lg border text-xs font-semibold transition ${selectedAnos.has(a) ? 'chip-active' : 'chip-inactive'}`;
+          aplicarFiltros();
+        });
+      });
+
+      // Chips de Mês
+      const elMeses = document.getElementById('filtroMeses');
+      elMeses.innerHTML = MESES_NOMES.map((nome, idx) => {
+        const m = String(idx + 1).padStart(2, '0');
+        return `<button data-mes="${m}" class="chip-mes px-2.5 py-1 rounded-lg border text-xs font-semibold transition ${selectedMeses.has(m) ? 'chip-active' : 'chip-inactive'}">${nome}</button>`;
+      }).join('');
+      elMeses.querySelectorAll('.chip-mes').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const m = btn.dataset.mes;
+          selectedMeses.has(m) ? selectedMeses.delete(m) : selectedMeses.add(m);
+          btn.className = `chip-mes px-2.5 py-1 rounded-lg border text-xs font-semibold transition ${selectedMeses.has(m) ? 'chip-active' : 'chip-inactive'}`;
+          aplicarFiltros();
+        });
+      });
+
+      const fillSelect = (id, items, firstLabel) => {
+        const sel = document.getElementById(id);
+        const current = sel.value;
+        sel.innerHTML = `<option value="">${firstLabel}</option>` + items.map(v => `<option value="${v}">${v}</option>`).join('');
+        sel.value = current;
+      };
+      fillSelect('filtroQuem', quems, 'Todos');
+      fillSelect('filtroBandeira', bandeiras, 'Todas');
+      fillSelect('filtroCategoria', categorias, 'Todas');
+      fillSelect('filtroForma', formas, 'Todas');
+    }
+
+    function aplicarFiltros() {
+      const fTipo = document.getElementById('filtroTipo').value;
+      const fStatus = document.getElementById('filtroStatus').value;
+      const fQuem = document.getElementById('filtroQuem').value;
+      const fBandeira = document.getElementById('filtroBandeira').value;
+      const fCat = document.getElementById('filtroCategoria').value;
+      const fForma = document.getElementById('filtroForma').value;
+      const ignCancel = document.getElementById('chkIgnorarCancelados').checked;
+
+      filteredData = rawData.filter(r => {
+        if (ignCancel && isStatusExcluido(r.s)) return false;
+        if (selectedAnos.size > 0 && !selectedAnos.has(r.ano)) return false;
+        if (selectedMeses.size > 0 && !selectedMeses.has(r.mes)) return false;
+        if (fTipo && r.t !== fTipo) return false;
+        if (fStatus === 'ATIVOS' && !['pago', 'pendente', 'recebido'].includes(String(r.s || '').toLowerCase())) return false;
+        if (fStatus === 'VENCIDO' && !isVencido(r)) return false;
+        if (fQuem && r.q !== fQuem) return false;
+        if (fBandeira && r.b !== fBandeira) return false;
+        if (fCat && r.c !== fCat) return false;
+        if (fForma && r.f !== fForma) return false;
+        return true;
+      });
+
+      document.getElementById('qtdFiltrada').textContent = filteredData.length.toLocaleString('pt-BR');
+      atualizarKPIs();
+      atualizarGraficosVisaoGeral();
+      atualizarAnaliseCredoresCategorias();
+      atualizarTabelaLancamentos();
+    }
+
+    function atualizarKPIs() {
+      let recTotal = 0, recQtd = 0;
+      let despTotal = 0, despPagas = 0;
+      let pendTotal = 0, pendQtd = 0;
+      let vencTotal = 0, vencQtd = 0;
+
+      filteredData.forEach(r => {
+        const s = String(r.s || '').toLowerCase();
+        if (r.t === 'R') {
+          recTotal += r.v;
+          recQtd++;
+        } else {
+          despTotal += r.v;
+          if (s === 'pago') despPagas += r.v;
+          if (s === 'pendente') {
+            pendTotal += r.v;
+            pendQtd++;
+            if (isVencido(r)) {
+              vencTotal += r.v;
+              vencQtd++;
+            }
+          }
+        }
+      });
+
+      const saldo = recTotal - despTotal;
+      const compr = recTotal > 0 ? (despTotal / recTotal) * 100 : 0;
+
+      document.getElementById('kpiReceitas').textContent = moeda(recTotal);
+      document.getElementById('kpiReceitasSub').textContent = `${recQtd} lançamento(s)`;
+      document.getElementById('kpiDespesas').textContent = moeda(despTotal);
+      document.getElementById('kpiDespesasSub').textContent = `Pagas: ${moeda(despPagas)}`;
+      document.getElementById('kpiPendentes').textContent = moeda(pendTotal);
+      document.getElementById('kpiPendentesSub').textContent = `${pendQtd} conta(s)`;
+      document.getElementById('kpiVencidas').textContent = moeda(vencTotal);
+      document.getElementById('kpiVencidasSub').textContent = `${vencQtd} conta(s)`;
+
+      const elSaldo = document.getElementById('kpiSaldo');
+      elSaldo.textContent = moeda(saldo);
+      elSaldo.className = `text-xl font-extrabold mt-1 ${saldo >= 0 ? 'text-teal-700' : 'text-red-700'}`;
+      document.getElementById('kpiComprometimento').textContent = recTotal > 0 ? `Comprometimento: ${compr.toFixed(1)}%` : 'Sem receitas no filtro';
+    }
+
+    function destroyChart(key) {
+      if (charts[key]) {
+        charts[key].destroy();
+        delete charts[key];
+      }
+    }
+
+    function atualizarGraficosVisaoGeral() {
+      // Agrupar por YYYY-MM
+      const porMes = {};
+      const porForma = {};
+      filteredData.forEach(r => {
+        if (r.ym) {
+          if (!porMes[r.ym]) porMes[r.ym] = { r: 0, d: 0 };
+          if (r.t === 'R') porMes[r.ym].r += r.v;
+          else porMes[r.ym].d += r.v;
+        }
+        if (r.t === 'D') {
+          const f = r.f || 'Não Informado';
+          porForma[f] = (porForma[f] || 0) + r.v;
+        }
+      });
+
+      const yms = Object.keys(porMes).sort();
+      const labels = yms.map(ym => `${MESES_NOMES[Number(ym.slice(5, 7)) - 1]}/${ym.slice(2, 4)}`);
+
+      destroyChart('mensal');
+      charts.mensal = new Chart(document.getElementById('chartMensal'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Receitas', data: yms.map(k => porMes[k].r), backgroundColor: '#059669', borderRadius: 4 },
+            { label: 'Despesas', data: yms.map(k => porMes[k].d), backgroundColor: '#dc2626', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${moeda(ctx.raw)}` } }
+          },
+          scales: {
+            y: { ticks: { callback: v => 'R$ ' + Number(v).toLocaleString('pt-BR') } }
+          }
+        }
+      });
+
+      const formaEntries = Object.entries(porForma).sort((a, b) => b[1] - a[1]);
+      destroyChart('forma');
+      charts.forma = new Chart(document.getElementById('chartForma'), {
+        type: 'doughnut',
+        data: {
+          labels: formaEntries.map(e => e[0]),
+          datasets: [{
+            data: formaEntries.map(e => e[1]),
+            backgroundColor: ['#0f766e', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#475569']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom' },
+            tooltip: { callbacks: { label: ctx => `${ctx.label}: ${moeda(ctx.raw)}` } }
+          }
+        }
+      });
+    }
+
+    function calcularPrevisibilidade() {
+      const limpos = rawData.filter(r => !isStatusExcluido(r.s));
+
+      // Histórico de receitas por mês
+      const recPorMes = {};
+      const avistaPorMes = {};
+      limpos.forEach(r => {
+        if (!r.ym) return;
+        if (r.t === 'R') {
+          recPorMes[r.ym] = (recPorMes[r.ym] || 0) + r.v;
+        } else if (r.t === 'D' && String(r.f || '').toLowerCase().includes('vista') && r.ym <= todayStr.slice(0, 7)) {
+          avistaPorMes[r.ym] = (avistaPorMes[r.ym] || 0) + r.v;
+        }
+      });
+
+      const mesesRec = Object.keys(recPorMes).sort();
+      const media = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+
+      const media12 = media(mesesRec.slice(-12).map(m => recPorMes[m]));
+      const media6 = media(mesesRec.slice(-6).map(m => recPorMes[m]));
+      const mediaFull = media(mesesRec.map(m => recPorMes[m]));
+
+      document.getElementById('badgeMediaHist').textContent =
+        `Média 6m: ${moeda(media6)} • 12m: ${moeda(media12)}`;
+
+      const modo = document.getElementById('prevModoReceita').value;
+      const inputManual = document.getElementById('prevReceitaManual');
+      let receitaBase = Number(inputManual.value || 0);
+      if (modo === 'media_12') { receitaBase = media12; inputManual.value = receitaBase.toFixed(2); }
+      if (modo === 'media_6') { receitaBase = media6; inputManual.value = receitaBase.toFixed(2); }
+      if (modo === 'media_full') { receitaBase = mediaFull; inputManual.value = receitaBase.toFixed(2); }
+
+      const mesesAvista = Object.keys(avistaPorMes).sort().slice(-6);
+      const mediaAvista = document.getElementById('prevIncluirVariavel').checked
+        ? media(mesesAvista.map(m => avistaPorMes[m]))
+        : 0;
+
+      // Despesas pendentes futuras agrupadas por YYYY-MM
+      const pendPorMes = {};
+      limpos.forEach(r => {
+        if (r.t === 'D' && String(r.s || '').toLowerCase() === 'pendente' && r.ym) {
+          pendPorMes[r.ym] = (pendPorMes[r.ym] || 0) + r.v;
+        }
+      });
+
+      const horizonte = Number(document.getElementById('prevHorizonte').value || 12);
+      const baseDt = new Date();
+      baseDt.setDate(1);
+      baseDt.setMonth(baseDt.getMonth() + 1);
+
+      const linhas = [];
+      let acumulado = 0;
+      for (let i = 0; i < horizonte; i++) {
+        const dt = new Date(baseDt.getFullYear(), baseDt.getMonth() + i, 1);
+        const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+        const label = `${MESES_NOMES[dt.getMonth()]}/${String(dt.getFullYear()).slice(2)}`;
+        const lancado = pendPorMes[ym] || 0;
+        const totalSaida = lancado + mediaAvista;
+        const saldoMes = receitaBase - totalSaida;
+        acumulado += saldoMes;
+        linhas.push({ ym, label, receitaBase, lancado, mediaAvista, totalSaida, saldoMes, acumulado });
+      }
+
+      document.getElementById('prevKpiReceita').textContent = moeda(receitaBase);
+      document.getElementById('prevKpiVariavel').textContent = moeda(mediaAvista);
+      const elAc = document.getElementById('prevKpiAcumulado');
+      elAc.textContent = moeda(acumulado);
+      elAc.className = `text-lg font-extrabold mt-0.5 ${acumulado >= 0 ? 'text-teal-700' : 'text-red-700'}`;
+
+      document.getElementById('tbodyPrevisibilidade').innerHTML = linhas.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-semibold text-slate-900">${l.label}</td>
+          <td class="px-3 py-2 text-right text-emerald-700 font-medium">${moeda(l.receitaBase)}</td>
+          <td class="px-3 py-2 text-right text-slate-800">${moeda(l.lancado)}</td>
+          <td class="px-3 py-2 text-right text-slate-500">${moeda(l.mediaAvista)}</td>
+          <td class="px-3 py-2 text-right font-semibold text-red-700">${moeda(l.totalSaida)}</td>
+          <td class="px-3 py-2 text-right font-bold ${l.saldoMes >= 0 ? 'text-teal-700' : 'text-red-700'}">${moeda(l.saldoMes)}</td>
+          <td class="px-3 py-2 text-right font-bold ${l.acumulado >= 0 ? 'text-slate-900' : 'text-red-700'}">${moeda(l.acumulado)}</td>
+        </tr>
+      `).join('');
+
+      destroyChart('previsibilidade');
+      charts.previsibilidade = new Chart(document.getElementById('chartPrevisibilidade'), {
+        type: 'bar',
+        data: {
+          labels: linhas.map(l => l.label),
+          datasets: [
+            { label: 'Total Saídas Previstas', data: linhas.map(l => l.totalSaida), backgroundColor: '#ef4444', borderRadius: 4 },
+            { label: 'Receita Prevista', data: linhas.map(l => l.receitaBase), type: 'line', borderColor: '#059669', backgroundColor: '#059669', borderWidth: 2, tension: 0.2 },
+            { label: 'Saldo do Mês', data: linhas.map(l => l.saldoMes), type: 'line', borderColor: '#0f766e', borderDash: [5, 5], borderWidth: 2, tension: 0.2 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${moeda(ctx.raw)}` } }
+          },
+          scales: {
+            y: { ticks: { callback: v => 'R$ ' + Number(v).toLocaleString('pt-BR') } }
+          }
+        }
+      });
+    }
+
+    function atualizarAnaliseCredoresCategorias() {
+      const desp = filteredData.filter(r => r.t === 'D');
+      const totalDesp = desp.reduce((s, r) => s + r.v, 0);
+
+      const groupBy = fn => {
+        const m = {};
+        desp.forEach(r => {
+          const k = fn(r);
+          if (!m[k]) m[k] = { qtd: 0, val: 0 };
+          m[k].qtd++;
+          m[k].val += r.v;
+        });
+        return Object.entries(m).sort((a, b) => b[1].val - a[1].val);
+      };
+
+      const porCredor = groupBy(r => r.q || 'Não Informado');
+      const porCat = groupBy(r => r.c || 'Sem Categoria');
+      const porCredBand = groupBy(r => `${r.q || 'N/I'} - ${r.b || 'N/I'}`);
+
+      destroyChart('credores');
+      charts.credores = new Chart(document.getElementById('chartCredores'), {
+        type: 'bar',
+        data: {
+          labels: porCredor.slice(0, 10).map(e => e[0]),
+          datasets: [{ label: 'Valor', data: porCredor.slice(0, 10).map(e => e[1].val), backgroundColor: '#0f766e', borderRadius: 4 }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => moeda(ctx.raw) } } }
+        }
+      });
+
+      destroyChart('categorias');
+      charts.categorias = new Chart(document.getElementById('chartCategorias'), {
+        type: 'bar',
+        data: {
+          labels: porCat.slice(0, 10).map(e => e[0]),
+          datasets: [{ label: 'Valor', data: porCat.slice(0, 10).map(e => e[1].val), backgroundColor: '#2563eb', borderRadius: 4 }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => moeda(ctx.raw) } } }
+        }
+      });
+
+      document.getElementById('tbodyCredorBandeira').innerHTML = porCredBand.map(([k, v]) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-medium text-slate-800">${k}</td>
+          <td class="px-3 py-2 text-right text-slate-500">${v.qtd}</td>
+          <td class="px-3 py-2 text-right font-semibold text-slate-900">${moeda(v.val)}</td>
+          <td class="px-3 py-2 text-right text-slate-500">${totalDesp > 0 ? ((v.val / totalDesp) * 100).toFixed(1) : '0.0'}%</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('tbodyCategorias').innerHTML = porCat.map(([k, v]) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-medium text-slate-800">${k}</td>
+          <td class="px-3 py-2 text-right text-slate-500">${v.qtd}</td>
+          <td class="px-3 py-2 text-right font-semibold text-slate-900">${moeda(v.val)}</td>
+          <td class="px-3 py-2 text-right text-slate-500">${totalDesp > 0 ? ((v.val / totalDesp) * 100).toFixed(1) : '0.0'}%</td>
+        </tr>
+      `).join('');
+    }
+
+    function atualizarTabelaLancamentos() {
+      const q = document.getElementById('buscaTabela').value.trim().toLowerCase();
+      let list = filteredData.filter(r => {
+        if (!q) return true;
+        return `${r.d} ${r.q} ${r.b} ${r.c} ${r.s}`.toLowerCase().includes(q);
+      });
+
+      list.sort((a, b) => {
+        const av = a[sortCol], bv = b[sortCol];
+        const comp = typeof av === 'number' ? av - bv : String(av || '').localeCompare(String(bv || ''), 'pt-BR');
+        return sortDir === 'asc' ? comp : -comp;
+      });
+
+      const limite = 300;
+      const exibidos = list.slice(0, limite);
+
+      document.getElementById('tbodyLancamentos').innerHTML = exibidos.map(r => {
+        const vencido = isVencido(r);
+        const badgeClass =
+          vencido ? 'bg-red-100 text-red-700' :
+          String(r.s).toLowerCase() === 'pago' || String(r.s).toLowerCase() === 'recebido' ? 'bg-emerald-100 text-emerald-700' :
+          String(r.s).toLowerCase() === 'pendente' ? 'bg-amber-100 text-amber-800' :
+          'bg-slate-100 text-slate-600';
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 whitespace-nowrap ${vencido ? 'text-red-700 font-bold' : 'text-slate-600'}">${dataBR(r.vn)}</td>
+            <td class="px-3 py-2 font-medium text-slate-900">${r.d}</td>
+            <td class="px-3 py-2 text-slate-700">${r.q}</td>
+            <td class="px-3 py-2 text-slate-600">${r.b}</td>
+            <td class="px-3 py-2 text-slate-600">${r.c}</td>
+            <td class="px-3 py-2 text-center text-slate-500">${r.np}</td>
+            <td class="px-3 py-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${vencido ? 'Vencido' : r.s}</span></td>
+            <td class="px-3 py-2 text-right font-bold whitespace-nowrap ${r.t === 'R' ? 'text-emerald-700' : 'text-slate-900'}">${r.t === 'R' ? '+' : ''}${moeda(r.v)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('infoPaginacao').textContent =
+        list.length > limite
+          ? `Exibindo ${limite} de ${list.length} registros (use a busca ou exporte CSV para ver todos).`
+          : `Total: ${list.length} registro(s).`;
+    }
+
+    function exportarCSV() {
+      const headers = ['Vencimento', 'Tipo', 'Descricao', 'Credor', 'Bandeira', 'Categoria', 'Forma', 'Parcela', 'Status', 'Valor'];
+      const rows = filteredData.map(r => [
+        dataBR(r.vn), r.t === 'R' ? 'Recebimento' : 'Despesa',
+        `"${String(r.d || '').replace(/"/g, '""')}"`,
+        `"${String(r.q || '').replace(/"/g, '""')}"`,
+        `"${String(r.b || '').replace(/"/g, '""')}"`,
+        `"${String(r.c || '').replace(/"/g, '""')}"`,
+        r.f, r.np, r.s, String(r.v).replace('.', ',')
+      ].join(';'));
+      const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `orcamento_casa_filtrado_${todayStr}.csv`;
+      a.click();
+    }
+
+    function abrirModalConfig() {
+      const cfg = getApiConfig();
+      document.getElementById('inputApiUrl').value = cfg.url;
+      document.getElementById('inputApiToken').value = cfg.token;
+      document.getElementById('modalConfig').classList.remove('hidden');
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(b => b.className = 'nav-tab py-3 whitespace-nowrap tab-inactive');
+        btn.className = 'nav-tab py-3 whitespace-nowrap tab-active';
+        document.querySelectorAll('.tab-content').forEach(s => s.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+        if (btn.dataset.tab === 'previsibilidade') calcularPrevisibilidade();
+      });
+    });
+
+    ['filtroTipo', 'filtroStatus', 'filtroQuem', 'filtroBandeira', 'filtroCategoria', 'filtroForma', 'chkIgnorarCancelados'].forEach(id => {
+      document.getElementById(id).addEventListener('change', aplicarFiltros);
+    });
+
+    ['prevModoReceita', 'prevReceitaManual', 'prevHorizonte', 'prevIncluirVariavel'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calcularPrevisibilidade);
+      document.getElementById(id).addEventListener('change', calcularPrevisibilidade);
+    });
+
+    document.getElementById('buscaTabela').addEventListener('input', atualizarTabelaLancamentos);
+    document.querySelectorAll('.sort-th').forEach(th => {
+      th.addEventListener('click', () => {
+        const col = th.dataset.sort;
+        if (sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        else { sortCol = col; sortDir = 'asc'; }
+        atualizarTabelaLancamentos();
+      });
+    });
+
+    document.getElementById('btnExportarCSV').addEventListener('click', exportarCSV);
+    document.getElementById('btnAtualizar').addEventListener('click', carregarDados);
+    document.getElementById('btnToggleFiltros').addEventListener('click', () => {
+      document.getElementById('painelFiltros').classList.toggle('hidden');
+    });
+    document.getElementById('btnLimparFiltros').addEventListener('click', () => {
+      selectedAnos.clear();
+      selectedMeses.clear();
+      ['filtroTipo', 'filtroStatus', 'filtroQuem', 'filtroBandeira', 'filtroCategoria', 'filtroForma'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('chkIgnorarCancelados').checked = true;
+      popularFiltros();
+      aplicarFiltros();
+    });
+
+    document.getElementById('btnConfig').addEventListener('click', abrirModalConfig);
+    document.getElementById('btnFecharConfig').addEventListener('click', () => document.getElementById('modalConfig').classList.add('hidden'));
+    document.getElementById('btnCancelarConfig').addEventListener('click', () => document.getElementById('modalConfig').classList.add('hidden'));
+    document.getElementById('btnSalvarConfig').addEventListener('click', () => {
+      const url = document.getElementById('inputApiUrl').value.trim();
+      const token = document.getElementById('inputApiToken').value.trim();
+      localStorage.setItem(STORAGE_URL_KEY, url);
+      localStorage.setItem(STORAGE_TOKEN_KEY, token);
+      document.getElementById('modalConfig').classList.add('hidden');
+      carregarDados();
+    });
+
+    // Start
+    carregarDados();
+  </script>
+</body>
+</html>
